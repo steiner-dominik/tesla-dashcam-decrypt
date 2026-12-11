@@ -1,20 +1,23 @@
-# Automated dependency updates. requirements.txt uses ">=" floors (each
-# release build bundles the newest compatible versions), so pip floors are only
-# raised when a release falls outside the range. Fresh releases wait a few days
-# (cooldown); security updates arrive immediately.
+# Dependabot: weekly, minor/patch grouped, majors separate, cooldown so brand-new
+# releases wait a few days. Security updates bypass schedule and cooldown.
+# Patch/minor updates merge automatically once CI is green (PR workflow);
+# majors and language runtime images (python/node/golang) wait for review.
 version: 2
 updates:
-  - package-ecosystem: pip
+  - package-ecosystem: uv
     directory: /
     schedule:
       interval: weekly
       day: monday
-    versioning-strategy: increase-if-necessary
     cooldown:
       default-days: 5
+      semver-major-days: 14
     groups:
-      python:
-        patterns: ["*"]
+      python-minor-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: deps
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -25,3 +28,5 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+    commit-message:
+      prefix: ci

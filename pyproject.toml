@@ -1,0 +1,32 @@
+[project]
+name = "tesla-dashcam-decrypt"
+# Releases are versioned by their git tag (CalVer YYYY.M.N). This package version is
+# intentionally meaningless.
+version = "0.0.0"
+description = "Batch-decrypt a Tesla EncryptedClips folder into DecryptedClips"
+license = "MIT"
+# User-facing minimum for running from source; CI and the release binaries use the
+# latest Python (.python-version).
+requires-python = ">=3.10"
+dependencies = [
+    "pycryptodome>=3.19.0",
+    "requests>=2.34.2",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.7",
+]
+build = [
+    "pyinstaller>=6",
+]
+
+[tool.uv]
+# A single script, not an installable package.
+package = false
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]

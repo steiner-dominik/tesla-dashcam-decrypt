@@ -1,8 +1,15 @@
-# tesla-dashcam-decrypt
+# 🎥 Tesla Dashcam Decrypt
 
-Batch-decrypt an entire Tesla `EncryptedClips` folder (firmware 2026.20+) on your
-computer, into a sibling `DecryptedClips` folder. The original `EncryptedClips`
-is only ever read — never modified.
+[![CI](https://github.com/steiner-dominik/tesla-dashcam-decrypt/actions/workflows/ci.yml/badge.svg)](https://github.com/steiner-dominik/tesla-dashcam-decrypt/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/steiner-dominik/tesla-dashcam-decrypt)](https://github.com/steiner-dominik/tesla-dashcam-decrypt/releases)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/steiner-dominik/tesla-dashcam-decrypt/badge)](https://scorecard.dev/viewer/?uri=github.com/steiner-dominik/tesla-dashcam-decrypt)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-%E2%9D%A4-EA4AAA?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/steiner-dominik)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-donate-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/dominik_steiner)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/dominik.st)
+
+**Batch-decrypt an entire Tesla `EncryptedClips` folder (firmware 2026.20+) on your computer, into a sibling `DecryptedClips` folder. The original `EncryptedClips` is only ever read — never modified.**
 
 ---
 
@@ -22,25 +29,14 @@ is only ever read — never modified.
 
 ---
 
-## 🙏 Credit
+## ✨ Features
 
-This project is built on the original reverse-engineering and decryptor by
-**[@XGxF3](https://github.com/XGxF3)** — see
-**[XGxF3/tesla-dashcam-decrypt](https://github.com/XGxF3/tesla-dashcam-decrypt)**
-and its excellent write-up.
+- Decrypts a whole `EncryptedClips` folder in one go, into a sibling `DecryptedClips` folder.
+- Read-only on the source: the original clips are never modified.
+- Only key-escrow metadata is uploaded; the footage never leaves your machine.
+- Ready-made binaries for Windows and macOS, or run from source with Python.
 
-The hard part — working out the eCryptfs paging scheme, the MD5 per-page IV
-derivation, and the key-request flow — was done there first. All credit for the
-original discovery goes to them. This version extends that work with:
-
-- support for **every file type** in the folder, not just `.mp4`
-- output to a **parallel `DecryptedClips` folder** so originals stay untouched
-- a **byte-exact match** to the official viewer's key-request format
-- honest reporting of files that **cannot** be decrypted outside the car
-
-Original work is MIT licensed; this derivative keeps the same license.
-
-## How it works
+## 🔍 How it works
 
 Tesla stores each recording as an encrypted eCryptfs container. The scheme was
 verified against Tesla's *intentionally-unminified* `encryptfs.js` from
@@ -109,7 +105,7 @@ This is the same button Tesla's own on-drive `-README_de.txt` describes as
 > automatically**: it keys off the escrow block being present, not off the file
 > extension. Nothing here would need to change.
 
-## Install
+## 🚀 Install
 
 ### Option A — download a ready-made binary
 
@@ -141,12 +137,21 @@ Verify your download against the `SHA256SUMS.txt` published with each release.
 ### Option B — run from source
 
 ```bash
+# with uv (https://docs.astral.sh/uv/): dependencies are installed on first run
+uv run tesla_dashcam_decrypt.py --help
+
+# or with plain Python 3.10+
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install pycryptodome requests
 ```
 
-## Getting your token
+### Requirements
+
+Python 3.10+, plus `pycryptodome` and `requests`. `ffmpeg` is only needed for
+`--remux`.
+
+## 🔑 Getting your token
 
 1. Open [dashcam.tesla.com](https://dashcam.tesla.com) and log in.
 2. DevTools → Network. Drop any encrypted clip into the page.
@@ -161,7 +166,7 @@ export TESLA_TOKEN="eyJ..."          # or: --token-file token.txt
 
 (Pasting the whole `Bearer eyJ...` value works too; the prefix is stripped.)
 
-## Usage
+## ⌨️ Usage
 
 Point it at your drive, its `TeslaCam` folder, or `EncryptedClips` directly:
 
@@ -190,7 +195,7 @@ original folder structure. Common options:
 
 Do a `--dry-run` first to see the breakdown without touching the network.
 
-## Safety properties
+## 🛡️ Safety properties
 
 - **Originals are never written to.** The tool refuses to place output inside
   `EncryptedClips`, and only ever opens source files read-only.
@@ -204,37 +209,63 @@ Do a `--dry-run` first to see the breakdown without touching the network.
   must not end up in the output looking like a successful decryption.
 - **A failed `--remux` keeps the good decrypted file** rather than discarding it.
 
-## Requirements
+## 🏷️ Versioning & releases
 
-Python 3.9+, plus `pycryptodome` and `requests`. `ffmpeg` is only needed for
-`--remux`.
+Releases use **calendar versioning** `YYYY.M.N`, e.g. `2026.12.0`: year, month and a
+counter within the month (releases before December 2026 used `v1.0.x`). **Actions →
+Release → Run workflow** cuts the next version from `main`; the workflow builds the
+Windows and macOS executables natively per platform ([release.yml](.github/workflows/release.yml)),
+smoke-tests each frozen binary with `--help`, and attaches them with `SHA256SUMS.txt`
+to the GitHub release. Adding Linux is one more matrix entry if you ever want it.
 
-## Security notes
+## 🔒 Security
 
 - Only key-escrow metadata is uploaded; footage never leaves your machine.
 - `.env`, `token.txt`, `EncryptedClips/`, and `DecryptedClips/` are gitignored.
 - Never commit real clips or tokens.
 
-## License
+## 🛠️ Development
+
+Requires [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+uv run ruff check .
+uv run python tesla_dashcam_decrypt.py --help
+```
+
+## ❤️ Support the project
+
+If Tesla Dashcam Decrypt is useful to you, you can support its development:
+
+- [GitHub Sponsors](https://github.com/sponsors/steiner-dominik)
+- [Ko-fi](https://ko-fi.com/dominik_steiner)
+- [Buy Me a Coffee](https://buymeacoffee.com/dominik.st)
+
+## 🙏 Credits
+
+This project is built on the original reverse-engineering and decryptor by
+**[@XGxF3](https://github.com/XGxF3)** — see
+**[XGxF3/tesla-dashcam-decrypt](https://github.com/XGxF3/tesla-dashcam-decrypt)**
+and its excellent write-up.
+
+The hard part — working out the eCryptfs paging scheme, the MD5 per-page IV
+derivation, and the key-request flow — was done there first. All credit for the
+original discovery goes to them. This version extends that work with:
+
+- support for **every file type** in the folder, not just `.mp4`
+- output to a **parallel `DecryptedClips` folder** so originals stay untouched
+- a **byte-exact match** to the official viewer's key-request format
+- honest reporting of files that **cannot** be decrypted outside the car
+
+Original work is MIT licensed; this derivative keeps the same license.
+
+## 📄 License
 
 MIT — same as the original project this is based on.
 
-## Releasing (maintainers)
+## ⚖️ Disclaimer
 
-Binaries are built by GitHub Actions from
-[`.github/workflows/release.yml`](.github/workflows/release.yml). Tag a commit
-and the workflow builds Windows and macOS executables, generates checksums, and
-publishes them to a GitHub Release:
-
-```bash
-git tag v1.0.0 && git push origin v1.0.0
-```
-
-You can also run the workflow manually from the Actions tab to get build
-artifacts without publishing a release. Each build runs `--help` against the
-frozen binary as a smoke test, so a missing bundled dependency fails the build
-rather than shipping.
-
-Builds run natively per platform (no cross-compilation): `windows-latest`,
-`macos-13` for Intel, and `macos-14` for Apple Silicon. Adding Linux is one more
-matrix entry if you ever want it.
+**This is an independent, unofficial tool, not affiliated with, authorized by, endorsed
+by, sponsored by, or connected to Tesla, Inc.** "Tesla", "TeslaCam", "Sentry Mode" and
+"Dashcam" are trademarks of Tesla, Inc. Provided "as is", without warranty of any kind.
