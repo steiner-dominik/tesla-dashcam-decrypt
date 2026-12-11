@@ -23,3 +23,8 @@ build/
 dist/
 dist_stub/
 *.spec
+
+.env.*
+!.env.example
+secrets/
+.claude/

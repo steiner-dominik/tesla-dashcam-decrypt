@@ -1,18 +1,30 @@
-name: Build release binaries
+name: Release
 
-# Tag a commit to publish a release:
-#   git tag v1.0.0 && git push origin v1.0.0
-# Or run manually from the Actions tab to just get build artifacts.
+# Actions → Release → Run workflow cuts the next CalVer release (YYYY.M.N) from
+# main; publishing a release in the GitHub UI works too. With a version given,
+# an existing tag is rebuilt. The tests run against the tag before anything is published.
 on:
-  push:
-    tags: ["v*"]
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Existing tag to rebuild (empty = cut the next release from main)"
+        required: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  version:
+    uses: steiner-dominik/.github/.github/workflows/calver.yml@21f277d784a46911e89c6a29bc48afd5b136fe33 # 2026.12.2
+    permissions:
+      contents: write
+    with:
+      version: ${{ inputs.version }}
+
   build:
+    needs: version
     name: ${{ matrix.asset }}
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ matrix.optional == true }}
@@ -30,50 +42,45 @@ jobs:
             asset: tesla-dashcam-decrypt-macos-x86_64
             optional: true
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version: "3.14"
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
-
+          ref: ${{ needs.version.outputs.version }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked --no-dev --group build
       - name: Build single-file executable
-        run: pyinstaller --onefile --console --name tesla-dashcam-decrypt tesla_dashcam_decrypt.py
-
+        run: uv run --no-sync pyinstaller --onefile --console --name tesla-dashcam-decrypt tesla_dashcam_decrypt.py
       - name: Name the artifact (Windows)
         if: runner.os == 'Windows'
         run: Move-Item dist/tesla-dashcam-decrypt.exe "dist/${{ matrix.asset }}"
-
       - name: Name the artifact (macOS)
         if: runner.os == 'macOS'
         run: mv dist/tesla-dashcam-decrypt "dist/${{ matrix.asset }}"
-
       # Fails the build if the frozen binary can't even start — catches a
       # missing bundled dependency before it reaches a release.
       - name: Smoke test
         run: dist/${{ matrix.asset }} --help
-
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.asset }}
           path: dist/${{ matrix.asset }}
           if-no-files-found: error
 
-  release:
-    name: Publish release
-    needs: build
+  assets:
+    needs: [version, build]
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.version.outputs.version }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
-
       - name: Checksums
         run: |
           cd dist
@@ -81,28 +88,10 @@ jobs:
             echo "::error::No binaries were built — refusing to publish an empty release."
             exit 1
           fi
-          sha256sum * > SHA256SUMS.txt
+          sha256sum -- * > SHA256SUMS.txt
           cat SHA256SUMS.txt
-
-      - uses: softprops/action-gh-release@v3
-        with:
-          files: dist/*
-          generate_release_notes: true
-          body: |
-            Unofficial community tool — **not affiliated with, endorsed by, or connected to Tesla, Inc.**
-
-            | Platform | Download |
-            |----------|----------|
-            | Windows (x64) | `tesla-dashcam-decrypt-windows-x64.exe` |
-            | macOS (Apple Silicon) | `tesla-dashcam-decrypt-macos-arm64` |
-            | macOS (Intel) | `tesla-dashcam-decrypt-macos-x86_64` |
-
-            These binaries are **unsigned**, so your OS will warn on first run:
-
-            - **macOS:** `chmod +x` the file, then remove the quarantine flag:
-              `xattr -d com.apple.quarantine tesla-dashcam-decrypt-macos-*`
-            - **Windows:** SmartScreen → *More info* → *Run anyway*.
-
-            Prefer to avoid that? Run from source instead — see the README.
-
-            Verify your download against `SHA256SUMS.txt`.
+      - name: Attach binaries and download notes
+        run: |
+          gh release upload "$VERSION" dist/* --clobber
+          body=$(gh release view "$VERSION" --json body --jq .body)
+          case "$body" in *"not affiliated with"*) ;; *) gh release edit "$VERSION" --notes-file <(cat .github/release-intro.md; printf '\n\n%s\n' "$body") ;; esac
